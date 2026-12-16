@@ -29,11 +29,31 @@ const { state: devState } = useDevTools()
 // 'inspeccion' | 'comentarios' | 'calificacion'
 const reviewMode = ref('inspeccion')
 
+// ── Layout adaptable para pantalla dividida (<= 960px) ──
+const isSplitScreen = ref(false)
+const splitInspectionTab = ref('propiedades') // 'propiedades' | 'piezas'
+const panelCollapsed = ref(false)
+let splitMediaQuery = null
+
+function updateSplitScreen(e) {
+  isSplitScreen.value = e.matches
+  if (!e.matches) {
+    panelCollapsed.value = false
+  }
+}
+
 function setReviewMode(mode) {
   reviewMode.value = mode
   if (mode !== 'comentarios') {
     annotating.value = false
   }
+  if (isSplitScreen.value && panelCollapsed.value) {
+    panelCollapsed.value = false
+  }
+}
+
+function togglePanelCollapsed() {
+  panelCollapsed.value = !panelCollapsed.value
 }
 
 const entrega = ref(null)
@@ -199,6 +219,9 @@ function toggleAnnotating() {
 function onAnnotatePoint({ worldPos, screenPos }) {
   pendingPin.value = { worldPos, screenPos, texto: '', saving: false, error: '' }
   rightTab.value = 'comentarios'
+  if (isSplitScreen.value) {
+    panelCollapsed.value = false
+  }
 }
 
 async function savePendingPin() {
@@ -292,6 +315,11 @@ function handleKeydown(e) {
 
 onMounted(async () => {
   document.addEventListener('keydown', handleKeydown)
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    splitMediaQuery = window.matchMedia('(max-width: 960px)')
+    isSplitScreen.value = splitMediaQuery.matches
+    splitMediaQuery.addEventListener('change', updateSplitScreen)
+  }
   try {
     const res = await api.get(`/entregas/${route.params.id}`)
     entrega.value = res.data
@@ -330,6 +358,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown)
+  if (splitMediaQuery) {
+    splitMediaQuery.removeEventListener('change', updateSplitScreen)
+    splitMediaQuery = null
+  }
   for (const bUrl of Object.values(extraMap.value)) {
     URL.revokeObjectURL(bUrl)
   }
@@ -446,9 +478,9 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <main class="main-layout" :class="[`mode-${reviewMode}`]">
-        <!-- PANEL IZQUIERDO: ÁRBOL DE PIEZAS (Visible en modo 'inspeccion') -->
-        <aside v-if="is3DFormat && reviewMode === 'inspeccion'" class="panel panel-left animate-fade-in">
+      <main class="main-layout" :class="[`mode-${reviewMode}`, { 'is-split': isSplitScreen, 'panel-collapsed': isSplitScreen && panelCollapsed }]">
+        <!-- PANEL IZQUIERDO: ÁRBOL DE PIEZAS (Visible en desktop en modo 'inspeccion') -->
+        <aside v-if="is3DFormat && reviewMode === 'inspeccion' && !isSplitScreen" class="panel panel-left animate-fade-in">
           <div class="panel-header">
             <span>Piezas del modelo</span>
             <span v-if="hierarchy.length > 0" class="hierarchy-badge font-mono">{{ hierarchy.length }}</span>
@@ -539,39 +571,71 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <!-- PANEL DERECHO: CONTEXTUAL SEGÚN EL MODO ACTIVO -->
-        <aside class="panel panel-right animate-fade-in">
+        <!-- PANEL DERECHO (o inferior en pantalla dividida): CONTEXTUAL SEGÚN EL MODO ACTIVO -->
+        <aside class="panel panel-right animate-fade-in" :class="{ collapsed: isSplitScreen && panelCollapsed }">
           <!-- ── MODO 1: INSPECCIÓN / MANIPULACIÓN ── -->
           <template v-if="reviewMode === 'inspeccion'">
-            <div class="panel-header">
-              <span>Propiedades e Inspección</span>
-            </div>
-            <div class="panel-body inspection-body">
-              <div class="file-summary-card">
-                <div class="file-summary-header">
-                  <span class="file-format-badge font-mono">{{ getExtension(entrega.nombre_original).replace('.', '').toUpperCase() || 'FILE' }}</span>
-                  <span class="file-name" :title="entrega.nombre_original">{{ entrega.nombre_original }}</span>
-                </div>
-                <button class="secondary small download-full-btn" @click="downloadOriginal">
-                  ⬇️ Descargar archivo original
+            <div class="panel-header" :class="{ 'has-tabs': isSplitScreen && is3DFormat }">
+              <div v-if="isSplitScreen && is3DFormat" class="split-panel-tabs">
+                <button
+                  type="button"
+                  class="split-tab-btn"
+                  :class="{ active: splitInspectionTab === 'propiedades' }"
+                  @click="splitInspectionTab = 'propiedades'; panelCollapsed = false"
+                >Propiedades</button>
+                <button
+                  type="button"
+                  class="split-tab-btn"
+                  :class="{ active: splitInspectionTab === 'piezas' }"
+                  @click="splitInspectionTab = 'piezas'; panelCollapsed = false"
+                >
+                  Piezas
+                  <span v-if="hierarchy.length > 0" class="hierarchy-badge font-mono">{{ hierarchy.length }}</span>
                 </button>
               </div>
+              <span v-else>Propiedades e Inspección</span>
+              <button
+                v-if="isSplitScreen"
+                type="button"
+                class="panel-collapse-btn"
+                @click="togglePanelCollapsed"
+                :title="panelCollapsed ? 'Mostrar panel' : 'Ocultar panel para ver más modelo'"
+              >
+                {{ panelCollapsed ? '▲ Mostrar' : '▼ Ocultar' }}
+              </button>
+            </div>
 
-              <div class="quick-tips-card">
-                <span class="card-subtitle">Controles de visualización</span>
-                <ul class="tips-list">
-                  <li><strong>Clic izquierdo + arrastrar:</strong> Orbitar/rotar modelo</li>
-                  <li><strong>Clic derecho / Shift + arrastrar:</strong> Panorámica (paneo)</li>
-                  <li><strong>Rueda del mouse:</strong> Zoom in / out</li>
-                  <li><strong>Tecla W:</strong> Alternar modo Wireframe</li>
-                  <li><strong>Tecla F:</strong> Alternar vista Flat / Perspectiva</li>
-                  <li><strong>Barra espaciadora:</strong> Resetear encuadre</li>
-                </ul>
+            <div v-show="!isSplitScreen || !panelCollapsed" class="panel-content-wrap">
+              <div v-if="isSplitScreen && is3DFormat && splitInspectionTab === 'piezas'" class="split-tree-wrap">
+                <ElementTree :hierarchy="hierarchy" :selectedId="selectedId" @select="onSelect" />
               </div>
+              <div v-else class="panel-body inspection-body">
+                <div class="file-summary-card">
+                  <div class="file-summary-header">
+                    <span class="file-format-badge font-mono">{{ getExtension(entrega.nombre_original).replace('.', '').toUpperCase() || 'FILE' }}</span>
+                    <span class="file-name" :title="entrega.nombre_original">{{ entrega.nombre_original }}</span>
+                  </div>
+                  <button class="secondary small download-full-btn" @click="downloadOriginal">
+                    ⬇️ Descargar archivo original
+                  </button>
+                </div>
 
-              <div v-if="selectedId" class="selected-piece-card">
-                <span class="card-subtitle">Pieza seleccionada</span>
-                <p class="piece-uuid font-mono">ID: {{ selectedId }}</p>
+                <div class="quick-tips-card">
+                  <span class="card-subtitle">Controles de visualización</span>
+                  <ul class="tips-list">
+                    <li><strong>Clic izquierdo + arrastrar:</strong> Orbitar/rotar modelo</li>
+                    <li><strong>Clic derecho / Shift + arrastrar:</strong> Panorámica (paneo)</li>
+                    <li><strong>Rueda del mouse:</strong> Zoom in / out</li>
+                    <li><strong>Tecla W:</strong> Alternar modo Wireframe</li>
+                    <li><strong>Tecla F:</strong> Alternar vista Flat / Perspectiva</li>
+                    <li><strong>Barra espaciadora:</strong> Resetear encuadre</li>
+                  </ul>
+                </div>
+
+                <div v-if="selectedId" class="selected-piece-card">
+                  <span class="card-subtitle">Pieza seleccionada</span>
+                  <p class="piece-uuid font-mono">ID: {{ selectedId }}</p>
+                </div>
               </div>
             </div>
           </template>
@@ -579,11 +643,22 @@ onUnmounted(() => {
           <!-- ── MODO 2: ANOTACIONES Y COMENTARIOS ── -->
           <template v-else-if="reviewMode === 'comentarios'">
             <div class="panel-header">
-              <span>Anotaciones</span>
-              <span class="comment-count-pill font-mono">{{ comentarios.length }}</span>
+              <div class="panel-header-title">
+                <span>Anotaciones</span>
+                <span class="comment-count-pill font-mono">{{ comentarios.length }}</span>
+              </div>
+              <button
+                v-if="isSplitScreen"
+                type="button"
+                class="panel-collapse-btn"
+                @click="togglePanelCollapsed"
+                :title="panelCollapsed ? 'Mostrar anotaciones' : 'Ocultar anotaciones'"
+              >
+                {{ panelCollapsed ? '▲ Mostrar' : '▼ Ocultar' }}
+              </button>
             </div>
 
-            <div class="annotations-section full">
+            <div v-show="!isSplitScreen || !panelCollapsed" class="annotations-section full">
               <div v-if="pendingPin" class="pending-section">
                 <div class="pending-header">Nuevo pin en el modelo</div>
                 <div class="pending-card">
@@ -630,9 +705,18 @@ onUnmounted(() => {
           <template v-else-if="reviewMode === 'calificacion'">
             <div class="panel-header">
               <span>Evaluación de la entrega</span>
+              <button
+                v-if="isSplitScreen"
+                type="button"
+                class="panel-collapse-btn"
+                @click="togglePanelCollapsed"
+                :title="panelCollapsed ? 'Mostrar evaluación' : 'Ocultar evaluación'"
+              >
+                {{ panelCollapsed ? '▲ Mostrar' : '▼ Ocultar' }}
+              </button>
             </div>
 
-            <div class="panel-body evaluation-body">
+            <div v-show="!isSplitScreen || !panelCollapsed" class="panel-body evaluation-body">
               <div class="eval-student-card">
                 <p class="eval-student-name">{{ entrega.alumno?.nombre }}</p>
                 <div class="eval-meta-row">
@@ -758,21 +842,28 @@ onUnmounted(() => {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
+  flex: 1 1 0;
+}
+
+.back-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .topbar-divider {
   width: 1px;
   height: 24px;
   background: var(--color-border);
-  margin: 0 4px;
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -780,28 +871,36 @@ onUnmounted(() => {
   width: 1px;
   height: 24px;
   background: var(--color-border);
-  margin: 0 6px;
+  margin: 0 4px;
+  flex-shrink: 0;
 }
 
 .header-info {
   min-width: 0;
+  overflow: hidden;
 }
 
 .title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .subtitle {
   margin: 2px 0 0;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted);
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sep {
@@ -892,13 +991,16 @@ onUnmounted(() => {
 /* ── Barra Flotante de Anotaciones en el Visor ── */
 .annotation-floating-bar {
   position: absolute;
-  top: 14px;
+  top: 52px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: calc(100% - 24px);
   background: var(--color-bg-elevated-glass);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -1236,9 +1338,96 @@ onUnmounted(() => {
 .panel-header {
   flex-shrink: 0;
   display: flex;
-  gap: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-subtle);
+}
+
+.panel-header.has-tabs {
+  padding: 0 10px 0 4px;
+}
+
+.panel-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.split-panel-tabs {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.split-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.split-tab-btn:hover {
+  color: var(--color-text);
+}
+
+.split-tab-btn.active {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+.panel-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.panel-collapse-btn:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.panel-content-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.split-tree-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .tab-btn {
@@ -1525,5 +1714,158 @@ button.small {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* ── Adaptación a Pantalla Dividida y Ventanas Medianas ── */
+@media (max-width: 1260px) {
+  .header {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    gap: 10px 12px;
+    min-height: auto;
+  }
+
+  .header-left {
+    order: 1;
+    flex: 1 1 auto;
+    gap: 10px;
+  }
+
+  .header-right {
+    order: 2;
+    gap: 8px;
+  }
+
+  .mode-selector {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    box-sizing: border-box;
+  }
+
+  .mode-btn {
+    justify-content: center;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    gap: 6px;
+  }
+
+  .panel-left {
+    width: 205px;
+  }
+
+  .panel-right {
+    width: 260px;
+  }
+}
+
+@media (max-width: 960px) {
+  .main-layout {
+    flex-direction: column;
+  }
+
+  .panel-center {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 240px;
+  }
+
+  .panel-right {
+    width: 100%;
+    height: 38vh;
+    min-height: 190px;
+    max-height: 340px;
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+    z-index: 10;
+  }
+
+  .panel-right.collapsed {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .inspection-body,
+  .evaluation-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    align-items: start;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .annotation-floating-bar {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    transform: none;
+    animation: panelFade 0.2s ease-out;
+    max-width: calc(100% - 134px);
+    padding: 5px 12px;
+    border-radius: 16px;
+    justify-content: flex-start;
+  }
+
+  .annotation-hint-pill {
+    font-size: 0.74rem;
+  }
+
+  .skeleton-main-layout {
+    flex-direction: column;
+  }
+
+  .skeleton-left-col {
+    display: none;
+  }
+
+  .skeleton-right-col {
+    width: 100%;
+    height: 34vh;
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 720px) {
+  .header {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .topbar-divider,
+  .topbar-user-gap {
+    display: none;
+  }
+
+  .back-btn {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+
+  .title {
+    font-size: 0.96rem;
+  }
+
+  .subtitle {
+    font-size: 0.74rem;
+  }
+
+  .header-right {
+    gap: 6px;
+  }
+
+  .mode-btn {
+    padding: 5px 6px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+
+  .mode-icon {
+    font-size: 0.88rem;
+  }
 }
 </style>
