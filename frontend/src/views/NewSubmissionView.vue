@@ -352,4 +352,39 @@ function onError(err) {
 .extra-input {
   display: none;
 }
+
+@media (max-width: 960px) {
+  .header {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    gap: 10px;
+    min-height: auto;
+  }
+
+  .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .header-right {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .topbar-divider,
+  .topbar-user-gap {
+    display: none;
+  }
+
+  .title {
+    font-size: 1.08rem;
+  }
+
+  .content {
+    padding: 20px;
+    width: calc(100% - 24px);
+  }
+}
 </style>

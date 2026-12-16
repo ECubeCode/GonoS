@@ -370,4 +370,25 @@ onMounted(fetchClases)
   justify-content: flex-end;
   margin-top: 20px;
 }
+
+@media (max-width: 960px) {
+  .header {
+    padding: 12px 16px;
+    min-height: 60px;
+    gap: 10px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  .topbar-user-gap {
+    display: none;
+  }
+
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
 </style>
