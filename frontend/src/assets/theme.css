@@ -10,17 +10,23 @@
   /* Paleta de acentos disponibles */
   --color-palette-blue:        #19B0B5;
   --color-palette-blue-hover:  #158D91;
+  --color-palette-blue-light:  #48D5DA;
+  --color-palette-blue-dark:   #0E7C80;
   --color-palette-blue-soft:   rgba(25, 176, 181, 0.16);
   --color-palette-blue-spot:   rgba(25, 176, 181, 0.32);
 
   --color-palette-orange:       #E06710;
   --color-palette-orange-hover: #F17A22;
+  --color-palette-orange-light: #F59247;
+  --color-palette-orange-dark:  #A34507;
   --color-palette-orange-soft:  rgba(224, 103, 16, 0.18);
   --color-palette-orange-spot:  rgba(224, 103, 16, 0.32);
 
   /* Acento activo (por defecto azul) */
   --color-accent:        var(--color-palette-blue);
   --color-accent-hover:  var(--color-palette-blue-hover);
+  --color-accent-light:  var(--color-palette-blue-light);
+  --color-accent-dark:   var(--color-palette-blue-dark);
   --color-accent-soft:   var(--color-palette-blue-soft);
   --color-spotlight:     var(--color-palette-blue-spot);
 
@@ -90,6 +96,8 @@
 [data-accent="blue"] {
   --color-accent:        var(--color-palette-blue);
   --color-accent-hover:  var(--color-palette-blue-hover);
+  --color-accent-light:  var(--color-palette-blue-light);
+  --color-accent-dark:   var(--color-palette-blue-dark);
   --color-accent-soft:   var(--color-palette-blue-soft);
   --color-spotlight:     var(--color-palette-blue-spot);
 }
@@ -97,6 +105,8 @@
 [data-accent="orange"] {
   --color-accent:        var(--color-palette-orange);
   --color-accent-hover:  var(--color-palette-orange-hover);
+  --color-accent-light:  var(--color-palette-orange-light);
+  --color-accent-dark:   var(--color-palette-orange-dark);
   --color-accent-soft:   var(--color-palette-orange-soft);
   --color-spotlight:     var(--color-palette-orange-spot);
 }
