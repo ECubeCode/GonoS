@@ -436,14 +436,19 @@ defineExpose({ focusOnPoint, fit, measuring, toggleMeasuring })
   position: absolute;
   top: 10px;
   left: 12px;
+  right: 12px;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   z-index: 40;
+  pointer-events: none;
 }
 
 .toolbar button {
+  pointer-events: auto;
   font-size: 0.8rem;
   padding: 5px 12px;
+  white-space: nowrap;
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -625,6 +630,20 @@ defineExpose({ focusOnPoint, fit, measuring, toggleMeasuring })
   background: var(--color-accent);
   border: 2px solid var(--color-white);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+@media (max-width: 960px) {
+  .toolbar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+
+  .toolbar button {
+    font-size: 0.75rem;
+    padding: 4px 9px;
+  }
 }
 
 @keyframes fadeIn {

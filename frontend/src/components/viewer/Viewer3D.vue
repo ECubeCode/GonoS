@@ -294,6 +294,7 @@ defineExpose({
 .toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-border);
@@ -304,6 +305,7 @@ defineExpose({
 .toolbar button {
   font-size: 0.8rem;
   padding: 5px 12px;
+  white-space: nowrap;
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
@@ -577,5 +579,25 @@ kbd {
   border: 1px solid var(--color-border);
   color: var(--color-text);
   box-shadow: 0 1.5px 0 var(--color-border);
+}
+
+@media (max-width: 960px) {
+  .toolbar {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .toolbar button {
+    font-size: 0.75rem;
+    padding: 4px 9px;
+  }
+
+  .toolbar-spacer {
+    display: none;
+  }
+
+  .shortcuts-btn {
+    margin-left: auto;
+  }
 }
 </style>

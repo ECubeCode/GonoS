@@ -182,7 +182,7 @@ function initCube() {
     antialias: true,
     alpha: true
   })
-  renderer.setSize(210, 210)
+  renderer.setSize(210, 210, false)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 
   scene = new THREE.Scene()
@@ -536,5 +536,23 @@ onUnmounted(() => {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+@media (max-width: 1180px) {
+  .view-cube {
+    width: 148px;
+    height: 148px;
+    bottom: 12px;
+    right: 12px;
+  }
+}
+
+@media (max-width: 960px) {
+  .view-cube {
+    width: 112px;
+    height: 112px;
+    bottom: 8px;
+    right: 8px;
+  }
 }
 </style>

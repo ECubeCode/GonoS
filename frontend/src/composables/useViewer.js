@@ -18,6 +18,7 @@ export function useViewer(canvasRef) {
 
   let renderer, scene, camera, controls, orthoCamera, perspCamera
   let animationId
+  let resizeObserver = null
   let modelGroup = new THREE.Group()
   let thatOpenComponents = null
   let thatOpenFragments = null
@@ -44,7 +45,10 @@ export function useViewer(canvasRef) {
       return false
     }
 
-    const { width, height } = canvasRef.value.getBoundingClientRect()
+    const targetEl = canvasRef.value.parentElement || canvasRef.value
+    const rect = targetEl.getBoundingClientRect()
+    const width = Math.max(1, rect.width || canvasRef.value.clientWidth || 300)
+    const height = Math.max(1, rect.height || canvasRef.value.clientHeight || 300)
 
     renderer = new THREE.WebGLRenderer({
       canvas: canvasRef.value,
@@ -52,7 +56,7 @@ export function useViewer(canvasRef) {
       alpha: true
     })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(width, height)
+    renderer.setSize(width, height, false)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -102,8 +106,40 @@ export function useViewer(canvasRef) {
     dir2.position.set(-5, 3, -5)
     scene.add(dir2)
 
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        handleResize()
+      })
+      resizeObserver.observe(targetEl)
+    }
+
     animate()
     return true
+  }
+
+  function handleResize() {
+    if (!renderer || !canvasRef.value) return
+    const targetEl = canvasRef.value.parentElement || canvasRef.value
+    const width = Math.floor(targetEl.clientWidth)
+    const height = Math.floor(targetEl.clientHeight)
+    if (width <= 0 || height <= 0) return
+
+    renderer.setSize(width, height, false)
+    const aspect = width / height
+
+    if (perspCamera) {
+      perspCamera.aspect = aspect
+      perspCamera.updateProjectionMatrix()
+    }
+    if (orthoCamera) {
+      const f = orthoCamera.top || 2.5
+      orthoCamera.left = -f * aspect
+      orthoCamera.right = f * aspect
+      orthoCamera.top = f
+      orthoCamera.bottom = -f
+      orthoCamera.updateProjectionMatrix()
+    }
+    for (const cb of viewChangeCallbacks) cb()
   }
 
   function toggleCamera() {
@@ -844,6 +880,10 @@ export function useViewer(canvasRef) {
   }
 
   function dispose() {
+    if (resizeObserver) {
+      resizeObserver.disconnect()
+      resizeObserver = null
+    }
     if (animationId) {
       cancelAnimationFrame(animationId)
       animationId = null
