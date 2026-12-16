@@ -1,24 +1,27 @@
-FROM node:20-alpine
+# Etapa 1: compilar frontend con Node 22 (requerido por Vite 8 y camera-controls)
+FROM node:22-slim AS frontend-builder
 
-WORKDIR /app
+WORKDIR /app/frontend
 
-# Instalar dependencias y compilar frontend
-COPY frontend/package*.json ./frontend/
-RUN cd frontend && npm install
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --include=dev --no-audit --no-fund
 
-COPY frontend/ ./frontend/
-RUN cd frontend && npm run build
+COPY frontend/ ./
+RUN npm run build
 
-# Instalar dependencias del backend
-COPY backend/package*.json ./backend/
-RUN cd backend && npm install --omit=dev
+# Etapa 2: imagen de producción con backend + dist del frontend
+FROM node:22-slim
 
-COPY backend/ ./backend/
+WORKDIR /app/backend
+
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+COPY backend/ ./
+COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
 
 # Crear directorio para archivos subidos
 RUN mkdir -p /app/backend/uploads/original
-
-WORKDIR /app/backend
 
 ENV NODE_ENV=production
 ENV PORT=3000

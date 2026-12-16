@@ -2,12 +2,12 @@
 providers = ["node"]
 
 [phases.setup]
-nixPkgs = ["nodejs_20"]
+nixPkgs = ["nodejs_22"]
 
 [phases.install]
 cmds = [
-  "cd frontend && npm install",
-  "cd backend && npm install"
+  "cd frontend && npm ci --include=dev --no-audit --no-fund",
+  "cd backend && npm ci --omit=dev --no-audit --no-fund"
 ]
 
 [phases.build]
